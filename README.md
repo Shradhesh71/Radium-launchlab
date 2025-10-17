@@ -30,12 +30,13 @@ ANCHOR_PROVIDER_URL=https://api.devnet.solana.com ANCHOR_WALLET=~/.config/solana
 ```typescript
 await program.methods
   .initializeLaunchpad(
+    poolCounter,      // Unique counter for PDA derivation
+    baseMintBump,     // PDA bump seed
     tokenMetadata,    // Token name, symbol, URI
     bondingCurve,     // Supply, pricing, migrate type
     vestingConfig     // Vesting schedule & fees
   )
   .accounts({ /* ... */ })
-  .signers([baseMintKeypair])
   .rpc();
 ```
 
@@ -46,18 +47,19 @@ await program.methods
 
 **Key Implementation Details**:
 - All Raydium PDAs derived on-chain using `seeds::program`
-- No `remaining_accounts` used
-- Base mint passed as signer (Raydium initializes it)
+- Base mint is a PDA with seeds `["base_mint", pool_counter]`
+- Uses `invoke_signed()` to sign with base_mint PDA
+- Raydium's `initializeV2` initializes the uninitialized PDA
 
 ## Test Results
 
 ![Test Complete](./image.png)
 
 ```
-✔ Creates LaunchLab token with PDA-based approach (1789ms)
+✔ Creates LaunchLab token with PDA-based approach (2661ms)
 ```
 
-**Latest Transaction**: [J75XFSuqNjZkmsyBfwavErGWBNfZ4FoeJcG6FvGy5v5R](https://explorer.solana.com/tx/J75XFSuqNjZkmsyBfwavErGWBNfZ4FoeJcG6FvGy5v5ReWR9YLjNVJSvk7kjTwC3Jd4GcLSaf8JwHXbV7n74qyW?cluster=devnet)
+**Latest Transaction**: [NeL435hoDfZs3aGAGf7ErmSTiCg2RuRhfVChRyJBDBmA](https://explorer.solana.com/tx/NeL435hoDfZs3aGAGf7ErmSTiCg2RuRhfVChRyJBDBmAarDgufCouCtYQn2dpvqwY9pNXPNzGbuJm1kSraaureo?cluster=devnet)
 
 ## References
 

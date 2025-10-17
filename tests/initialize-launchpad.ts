@@ -28,7 +28,6 @@ describe("Raydium LaunchLab initializeV2 Integration", () => {
   const poolCounter = new BN(Math.floor(Date.now() / 1000));
 
   before(async () => {
-    console.log("\n=== Test Environment Setup ===");
     console.log("Program ID:", program.programId.toString());
     console.log("Wallet:", wallet.publicKey.toString());
     console.log("Raydium Program:", RAYDIUM_PROGRAM_ID.toString());
@@ -38,7 +37,7 @@ describe("Raydium LaunchLab initializeV2 Integration", () => {
     console.log("Wallet balance:", balance / anchor.web3.LAMPORTS_PER_SOL, "SOL");
   });
 
-  it("Creates LaunchLab token with PDA-based approach", async () => {
+  it("Creates LaunchLab token with PDA based approach", async () => {
 
     // derive user pool counter PDA
     const [userPoolCounter, userPoolCounterBump] = PublicKey.findProgramAddressSync(
@@ -47,9 +46,12 @@ describe("Raydium LaunchLab initializeV2 Integration", () => {
     );
     console.log("User Pool Counter PDA:", userPoolCounter.toString(), "bump:", userPoolCounterBump);
 
-    const baseMintKeypair = anchor.web3.Keypair.generate();
-    const baseMint = baseMintKeypair.publicKey;
-    console.log("Base Mint Keypair:", baseMint.toString());
+    const poolCounter = new BN(Math.floor(Date.now() / 1000));
+    const [baseMint, baseMintBump] = PublicKey.findProgramAddressSync(
+      [Buffer.from("base_mint"), poolCounter.toArrayLike(Buffer, "le", 8)],
+      program.programId
+    );
+    console.log("Base Mint PDA:", baseMint.toString(), "bump:", baseMintBump);
 
     const [authority] = PublicKey.findProgramAddressSync(
       [Buffer.from("vault_auth_seed")],
@@ -127,6 +129,8 @@ describe("Raydium LaunchLab initializeV2 Integration", () => {
 
       const tx = await program.methods
         .initializeLaunchpad(
+          poolCounter,
+          baseMintBump,
           tokenMetadata,
           bondingCurve,
           vestingConfig
@@ -151,11 +155,10 @@ describe("Raydium LaunchLab initializeV2 Integration", () => {
           systemProgram: SystemProgram.programId,
           rent: SYSVAR_RENT_PUBKEY,
         })
-        .signers([baseMintKeypair])  // base_mint must be a signer
         .preInstructions([computeBudget, heapRequest])
         .rpc({ skipPreflight: false });
 
-      console.log("\nSUCCESS! launchLab token created via CPI");
+      console.log("\nSUCCESS! launchLab created via CPI");
       console.log("explorer link:", `https://explorer.solana.com/tx/${tx}?cluster=devnet`);
       console.log("Base mint (token):", baseMint.toString());
       console.log("pool:", pool.toString());

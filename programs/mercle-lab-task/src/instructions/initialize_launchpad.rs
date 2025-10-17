@@ -7,6 +7,7 @@ declare_id!("DRay6fNdQ5J82H7xV6uq2aV3mNrUZ1J4PgSKsWgptcm6");
 
 /// instruction to initialize a raydium LaunchLab token launch
 #[derive(Accounts)]
+#[instruction(pool_counter: u64)]
 pub struct InitializeLaunchpad<'info> {
     #[account(mut)]
     pub payer: Signer<'info>,
@@ -24,9 +25,13 @@ pub struct InitializeLaunchpad<'info> {
     )]
     pub user_pool_counter: Account<'info, UserPoolCounter>,
 
-    /// CHECK: Raydium LaunchLab will initialize this mint account
-    #[account(mut)]
-    pub base_mint: Signer<'info>,
+    /// CHECK: Uninitialized PDA that Raydium will initialize as a mint
+    #[account(
+        mut,
+        seeds = [b"base_mint", pool_counter.to_le_bytes().as_ref()],
+        bump
+    )]
+    pub base_mint: UncheckedAccount<'info>,
 
     pub quote_mint: Account<'info, Mint>,
 
@@ -108,6 +113,8 @@ pub struct InitializeLaunchpad<'info> {
 impl<'info> InitializeLaunchpad<'info> {
     pub fn initialize_launchpad(
         &mut self,
+        pool_counter: u64,
+        base_mint_bump: u8,
         token_metadata: TokenMetadata,
         bonding_curve: BondingCurveParams,
         vesting_config: VestingConfig,
@@ -131,6 +138,13 @@ impl<'info> InitializeLaunchpad<'info> {
         instruction_data.extend_from_slice(&vesting_data);
 
         // All PDAs are derived on chain, minimizing client side work
+        let pool_counter_bytes = pool_counter.to_le_bytes();
+        let base_mint_seeds = &[
+            b"base_mint".as_ref(),
+            pool_counter_bytes.as_ref(),
+            &[base_mint_bump],
+        ];
+        
         let account_metas = vec![
             AccountMeta::new(self.payer.key(), true),                    
             AccountMeta::new_readonly(self.user.key(), false),          
@@ -138,8 +152,8 @@ impl<'info> InitializeLaunchpad<'info> {
             AccountMeta::new_readonly(self.platform.key(), false),        
             AccountMeta::new_readonly(self.authority.key(), false),      
             AccountMeta::new(self.pool.key(), false),                     
-            AccountMeta::new(self.base_mint.key(), true),                 // 7. mintA (our PDA)
-            AccountMeta::new_readonly(self.quote_mint.key(), false),      // 8. mintB
+            AccountMeta::new(self.base_mint.key(), true),                 
+            AccountMeta::new_readonly(self.quote_mint.key(), false),      
             AccountMeta::new(self.vault_a.key(), false),                 
             AccountMeta::new(self.vault_b.key(), false),                
             AccountMeta::new(self.metadata.key(), false),                 
@@ -178,9 +192,10 @@ impl<'info> InitializeLaunchpad<'info> {
             self.event_authority.to_account_info(),
         ];
 
-        anchor_lang::solana_program::program::invoke(
+        anchor_lang::solana_program::program::invoke_signed(
             &instruction,
             &account_infos,
+            &[base_mint_seeds],
         )?;
 
         Ok(())
